@@ -35,6 +35,10 @@ td input{width:80px;margin:0;padding:6px 8px;border-radius:12px}.r{display:flex;
 .iv{background:#fff;color:#000;width:100%;max-width:420px;padding:16px;border-radius:26px;height:max-content;animation:pop .4s cubic-bezier(.34,1.56,.64,1);box-shadow:0 20px 60px rgba(0,0,0,.6)}.iv img{width:100%;display:block;margin:auto;-webkit-mask-image:none;mask-image:none}
 .iv table{font-size:13px}.iv th,.iv td{border-bottom:1px solid #ccc;padding:4px;color:#000}.iv .r{font-size:14px}.iv button{color:#000;background:#eee;border-color:#ddd;box-shadow:none}
 @media print{html{background:#fff}body::before,header,nav,main,#toast,.np{display:none!important}#modal{display:block;position:static;background:#fff;padding:0;backdrop-filter:none}.iv{max-width:100%;box-shadow:none;border-radius:0}}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;max-height:240px;overflow-y:auto;padding:4px 2px 10px;margin:6px 0 10px;-webkit-overflow-scrolling:touch}
+.pc{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:right;padding:10px 12px;border-radius:18px;min-height:66px}.pc b{font-size:13px;line-height:1.3;font-weight:700}.pc small{color:var(--yel);font-size:11.5px}.pc.z small{color:#ff7076}
+.g{grid-template-columns:minmax(0,2fr) minmax(0,1fr)!important}.g>*{min-width:0}@media(max-width:760px){.g{grid-template-columns:minmax(0,1fr)!important}}
+html,body{overflow-x:hidden}header img,#l0{mix-blend-mode:screen}
 </style></head><body>
 <header><img id="l1" alt="القاضي"></header>
 <nav><button data-t="cash" onclick="go('cash')"><i>🧾</i>الكاشير</button><button data-t="stock" onclick="go('stock')"><i>📦</i>المخزن</button><button data-t="buy" onclick="go('buy')"><i>🚚</i>المشتريات</button><button data-t="inv" onclick="go('inv')"><i>📄</i>الفواتير</button><button data-t="cust" onclick="go('cust')"><i>👥</i>الآجل</button><button data-t="rep" onclick="go('rep')"><i>📊</i>التقارير</button><button onclick="loadAll().then(()=>{R();toast('تم التحديث')})"><i>🔄</i>تحديث</button></nav>
@@ -69,7 +73,7 @@ function del(k,i){if(pend!=k+i){pend=k+i;return toast('اضغط مرة تاني�
 const bal=c=>sum(D.s.filter(s=>s.cid==c),s=>s.total-s.paid)-sum(D.y.filter(y=>y.cid==c),y=>y.amt);
 function find(v){v=v.trim();return D.p.find(x=>x.code&&x.code==v)||D.p.find(x=>x.name==v)||D.p.find(x=>x.name.includes(v))}
 const plist=()=>`<datalist id=pl>${D.p.map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>`;
-function scan(e,kind){if(e.key!='Enter')return;const v=e.target.value;if(!v.trim())return;const p=find(v);if(!p){toast('المنتج غير موجود: '+v);e.target.value='';return}
+function scan(e,kind){if(e.key!='Enter')return;const v=e.target.value;if(!v.trim())return;q='';fp();const p=find(v);if(!p){toast('المنتج غير موجود: '+v);e.target.value='';return}
  if(kind=='c'){const l=cart.find(x=>x.id==p.id);l?l.q++:cart.push({id:p.id,q:1,pr:p.price})}else{const l=bl.find(x=>x.id==p.id);l?l.q++:bl.push({id:p.id,q:1,c:p.cost})}R()}
 function tt(){if(!$('#tt'))return;const sb=sum(cart,l=>l.q*l.pr),t=sb-(+st.disc||0),p=st.paid===''?t:+st.paid;$('#sb').textContent=f(sb);$('#tt').textContent=f(t);$('#rm').textContent=f(Math.max(0,t-p))}
 function done(){if(!cart.length)return toast('الفاتورة فاضية');const sb=sum(cart,l=>l.q*l.pr),t=sb-(+st.disc||0),paid=Math.min(st.paid===''?t:+st.paid,t);let cid=st.cid;
@@ -98,9 +102,14 @@ function mon(m){const S=D.s.filter(x=>x.date.startsWith(m)),B=D.b.filter(x=>x.da
  const sales=sum(S,s=>s.total),cogs=sum(S,s=>sum(s.items,l=>l.q*l.cost)),buy=sum(B,b=>b.total),exp=sum(X,x=>x.amt),coll=sum(Y,y=>y.amt),inn=sum(S,s=>s.paid)+coll;
  return{sales,cogs,buy,exp,coll,inn,out:buy+exp,net:inn-buy-exp,profit:sales-cogs-exp,n:S.length,X}}
 function imp(){try{const d=JSON.parse($('#bk').value);if(!d.p||!d.s)throw 0;D=d;save();R();toast('تم الاسترجاع ✅')}catch(e){toast('النسخة غير صالحة')}}
+let q='';
+const cartRows=()=>cart.map((l,i)=>`<tr><td>${esc(pn(l.id).name)}<td><input type=number value="${l.pr}" onchange="cart[${i}].pr=+this.value;R()"><td><input type=number value="${l.q}" onchange="cart[${i}].q=+this.value||1;R()"><td>${f(l.q*l.pr)}<td><button onclick="cart.splice(${i},1);R()">✕</button></tr>`).join('')||'<tr><td colspan=5 style="color:#9b9ba3">امسح أول منتج بالمسدس…</tr>';
+const pRows=()=>{const s=q.trim();const a=D.p.filter(p=>!s||p.name.includes(s)||(p.code||'').includes(s));return a.map(p=>`<button class="pc ${p.qty<=0?'z':''}" onclick="addp('${p.id}')"><b>${esc(p.name)}</b><small>${f(p.price)} ج · ${p.qty<=0?'نفد':p.qty+' متاح'}</small></button>`).join('')||'<div style="color:var(--mut);padding:8px">مفيش منتجات (ضيفها من المخزن)</div>'};
+function fp(){const g=$('#pg');if(g)g.innerHTML=pRows()}
+function addp(i){const p=pn(i);if(!p)return;const l=cart.find(x=>x.id==i);l?l.q++:cart.push({id:i,q:1,pr:p.price});$('#ct').innerHTML=cartRows();tt();toast('✔ '+p.name)}
 const V={
-cash:()=>`<div class=g><div class=c><h3>الفاتورة</h3><input id=bc list=pl placeholder="🔍 امسح الباركود أو اكتب اسم المنتج واضغط Enter" onkeydown="scan(event,'c')" autocomplete=off>${plist()}
-<div class=tw><table><tr><th>الصنف<th>السعر<th>الكمية<th>الإجمالي<th></tr>${cart.map((l,i)=>`<tr><td>${esc(pn(l.id).name)}<td><input type=number value="${l.pr}" onchange="cart[${i}].pr=+this.value;R()"><td><input type=number value="${l.q}" onchange="cart[${i}].q=+this.value||1;R()"><td>${f(l.q*l.pr)}<td><button onclick="cart.splice(${i},1);R()">✕</button></tr>`).join('')||'<tr><td colspan=5 style="color:#9b9ba3">امسح أول منتج بالمسدس…</tr>'}</table></div></div>
+cash:()=>`<div class=g><div class=c><h3>الفاتورة</h3><input id=bc list=pl value="${esc(q)}" oninput="q=this.value;fp()" placeholder="🔍 امسح الباركود أو اكتب اسم المنتج واضغط Enter" onkeydown="scan(event,'c')" autocomplete=off>${plist()}<div id=pg class=pgrid>${pRows()}</div>
+<div class=tw><table><tr><th>الصنف<th>السعر<th>الكمية<th>الإجمالي<th></tr><tbody id=ct>${cartRows()}</tbody></table></div></div>
 <div class=c><h3>الحساب</h3><div class=r><span>المجموع</span><b id=sb></b></div><input type=number placeholder="خصم" value="${st.disc}" oninput="st.disc=this.value;tt()">
 <select onchange="st.cid=this.value"><option value="">عميل نقدي</option>${D.c.map(c=>`<option value="${c.id}" ${st.cid==c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
 <input placeholder="أو عميل جديد (الاسم)" value="${esc(st.nc)}" oninput="st.nc=this.value"><input type=number placeholder="المدفوع (فاضي = دفع كله)" value="${st.paid}" oninput="st.paid=this.value;tt()">
