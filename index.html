@@ -39,6 +39,7 @@ td input{width:80px;margin:0;padding:6px 8px;border-radius:12px}.r{display:flex;
 .pc{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:right;padding:10px 12px;border-radius:18px;min-height:66px}.pc b{font-size:13px;line-height:1.3;font-weight:700}.pc small{color:var(--yel);font-size:11.5px}.pc.z small{color:#ff7076}
 .g{grid-template-columns:minmax(0,2fr) minmax(0,1fr)!important}.g>*{min-width:0}@media(max-width:760px){.g{grid-template-columns:minmax(0,1fr)!important}}
 html,body{overflow-x:hidden}header img,#l0{mix-blend-mode:screen}
+.c{min-width:0;max-width:100%}main{width:100%;overflow-x:hidden}
 </style></head><body>
 <header><img id="l1" alt="القاضي"></header>
 <nav><button data-t="cash" onclick="go('cash')"><i>🧾</i>الكاشير</button><button data-t="stock" onclick="go('stock')"><i>📦</i>المخزن</button><button data-t="buy" onclick="go('buy')"><i>🚚</i>المشتريات</button><button data-t="inv" onclick="go('inv')"><i>📄</i>الفواتير</button><button data-t="cust" onclick="go('cust')"><i>👥</i>الآجل</button><button data-t="rep" onclick="go('rep')"><i>📊</i>التقارير</button><button onclick="loadAll().then(()=>{R();toast('تم التحديث')})"><i>🔄</i>تحديث</button></nav>
@@ -64,7 +65,7 @@ const $=s=>document.querySelector(s),id=()=>Date.now().toString(36)+Math.random(
 const f=n=>(+n||0).toLocaleString('en-US',{maximumFractionDigits:2}),today=()=>new Date().toISOString().slice(0,10);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const sum=(a,fn)=>a.reduce((t,x)=>t+fn(x),0),pn=i=>D.p.find(x=>x.id==i);
-let tab='cash',cart=[],bl=[],eid='',pend='',repM=today().slice(0,7),tm,st={disc:'',paid:'',cid:'',nc:''},sup='';
+let tab='cash',cart=[],bl=[],eid='',pend='',repM=today().slice(0,7),tm,st={disc:'',paid:'',cid:'',nc:'',np:''},sup='';
 $('#l1').src=L1;$('#l0').src=L1;
 function toast(m){const t=$('#toast');t.textContent=m;t.style.opacity=1;clearTimeout(tm);tm=setTimeout(()=>t.style.opacity=0,2200)}
 function go(t){tab=t;const m=$('#main');m.classList.add('pg');R();setTimeout(()=>m.classList.remove('pg'),700)}
@@ -77,13 +78,13 @@ function scan(e,kind){if(e.key!='Enter')return;const v=e.target.value;if(!v.trim
  if(kind=='c'){const l=cart.find(x=>x.id==p.id);l?l.q++:cart.push({id:p.id,q:1,pr:p.price})}else{const l=bl.find(x=>x.id==p.id);l?l.q++:bl.push({id:p.id,q:1,c:p.cost})}R()}
 function tt(){if(!$('#tt'))return;const sb=sum(cart,l=>l.q*l.pr),t=sb-(+st.disc||0),p=st.paid===''?t:+st.paid;$('#sb').textContent=f(sb);$('#tt').textContent=f(t);$('#rm').textContent=f(Math.max(0,t-p))}
 function done(){if(!cart.length)return toast('الفاتورة فاضية');const sb=sum(cart,l=>l.q*l.pr),t=sb-(+st.disc||0),paid=Math.min(st.paid===''?t:+st.paid,t);let cid=st.cid;
- if(st.nc.trim()){const c={id:id(),name:st.nc.trim(),phone:''};D.c.push(c);cid=c.id}
+ const ph=(st.np||'').trim();if(st.nc.trim()){const c={id:id(),name:st.nc.trim(),phone:ph};D.c.push(c);cid=c.id}else if(cid&&ph){const cc=D.c.find(x=>x.id==cid);if(cc&&!cc.phone)cc.phone=ph}
  if(paid<t&&!cid)return toast('البيع الآجل لازم تختار عميل');
  const s={id:id(),no:D.n++,date:today(),cid,sub:sb,disc:+st.disc||0,total:t,paid,items:cart.map(l=>{const p=pn(l.id);p.qty-=l.q;return{pid:p.id,n:p.name,q:l.q,pr:l.pr,cost:p.cost}})};
- D.s.push(s);save();cart=[];st={disc:'',paid:'',cid:'',nc:''};R();openInv(s.id)}
+ D.s.push(s);save();cart=[];st={disc:'',paid:'',cid:'',nc:'',np:''};R();openInv(s.id)}
 function cancelSale(i){if(pend!='s'+i){pend='s'+i;return toast('اضغط مرة تانية لإلغاء الفاتورة')}pend='';const s=D.s.find(x=>x.id==i);s.items.forEach(l=>{const p=pn(l.pid);if(p)p.qty+=l.q});D.s=D.s.filter(x=>x.id!=i);save();closeInv();R()}
 function openInv(i){const s=D.s.find(x=>x.id==i),c=D.c.find(x=>x.id==s.cid);
- $('#modal').innerHTML=`<div class=iv><img src="${L2}"><div style="text-align:center;font-size:13px;margin:4px 0">فاتورة رقم ${s.no} — ${s.date}${c?'<br>العميل: '+esc(c.name):''}</div>
+ $('#modal').innerHTML=`<div class=iv><img src="${L2}"><div style="text-align:center;font-size:13px;margin:4px 0">فاتورة رقم ${s.no} — ${s.date}${c?'<br>العميل: '+esc(c.name)+(c.phone?'<br>📱 '+esc(c.phone):''):''}</div>
  <table><tr><th>الصنف<th>كمية<th>سعر<th>إجمالي</tr>${s.items.map(l=>`<tr><td>${esc(l.n)}<td>${l.q}<td>${f(l.pr)}<td>${f(l.q*l.pr)}</tr>`).join('')}</table>
  ${s.disc?`<div class=r><span>خصم</span><b>${f(s.disc)}</b></div>`:''}<div class=r><span>الإجمالي</span><b>${f(s.total)}</b></div><div class=r><span>المدفوع</span><b>${f(s.paid)}</b></div>
  ${s.total>s.paid?`<div class=r><span>المتبقي (آجل)</span><b>${f(s.total-s.paid)}</b></div>`:''}<p style="text-align:center;font-size:13px">شكراً لتعاملكم معنا 🙏</p>
@@ -111,8 +112,8 @@ const V={
 cash:()=>`<div class=g><div class=c><h3>الفاتورة</h3><input id=bc list=pl value="${esc(q)}" oninput="q=this.value;fp()" placeholder="🔍 امسح الباركود أو اكتب اسم المنتج واضغط Enter" onkeydown="scan(event,'c')" autocomplete=off>${plist()}<div id=pg class=pgrid>${pRows()}</div>
 <div class=tw><table><tr><th>الصنف<th>السعر<th>الكمية<th>الإجمالي<th></tr><tbody id=ct>${cartRows()}</tbody></table></div></div>
 <div class=c><h3>الحساب</h3><div class=r><span>المجموع</span><b id=sb></b></div><input type=number placeholder="خصم" value="${st.disc}" oninput="st.disc=this.value;tt()">
-<select onchange="st.cid=this.value"><option value="">عميل نقدي</option>${D.c.map(c=>`<option value="${c.id}" ${st.cid==c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
-<input placeholder="أو عميل جديد (الاسم)" value="${esc(st.nc)}" oninput="st.nc=this.value"><input type=number placeholder="المدفوع (فاضي = دفع كله)" value="${st.paid}" oninput="st.paid=this.value;tt()">
+<select onchange="st.cid=this.value"><option value="">عميل نقدي</option>${D.c.map(c=>`<option value="${c.id}" ${st.cid==c.id?'selected':''}>${esc(c.name)}${c.phone?' — '+esc(c.phone):''}</option>`).join('')}</select>
+<input placeholder="أو عميل جديد (الاسم)" value="${esc(st.nc)}" oninput="st.nc=this.value"><input type=tel inputmode=tel placeholder="📱 رقم موبايل العميل" value="${esc(st.np||'')}" oninput="st.np=this.value"><input type=number placeholder="المدفوع (فاضي = دفع كله)" value="${st.paid}" oninput="st.paid=this.value;tt()">
 <div class=r><span>الصافي</span><b class=big id=tt></b></div><div class=r><span>المتبقي آجل</span><b id=rm class=neg></b></div>
 <button class=pr style="width:100%;margin-top:6px" onclick=done()>✅ إتمام البيع</button><button style="width:100%;margin-top:6px" onclick="cart=[];R()">مسح</button></div></div>`,
 stock:()=>{const e=pn(eid)||{};return`<div class=c><h3>${eid?'تعديل منتج':'إضافة منتج'}</h3><div class=f><input id=f_code placeholder="الباركود (امسحه هنا)" value="${esc(e.code)}" onkeydown="if(event.key=='Enter')$('#f_name').focus()"><input id=f_name placeholder="اسم المنتج" value="${esc(e.name)}"><input id=f_price type=number placeholder="سعر البيع" value="${e.price??''}"><input id=f_cost type=number placeholder="سعر الشراء" value="${e.cost??''}"><input id=f_qty type=number placeholder="الكمية" value="${e.qty??''}"><input id=f_min type=number placeholder="حد التنبيه" value="${e.min??''}"></div><button class=pr onclick=saveP()>حفظ</button> ${eid?`<button onclick="eid='';R()">إلغاء</button>`:''}</div>
