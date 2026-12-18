@@ -53,12 +53,15 @@ firebase.initializeApp(FB);const auth=firebase.auth(),db=firebase.firestore();
 auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
 const MAIL='shop@alqadi.app';let D={p:[],c:[],s:[],b:[],y:[],x:[],n:1},ready=false,cache={};
 function split(){const o={base:{p:D.p,c:D.c,n:D.n}};['s','b','y','x'].forEach(k=>D[k].forEach(i=>{const m='m_'+i.date.slice(0,7);(o[m]=o[m]||{s:[],b:[],y:[],x:[]})[k].push(i)}));return o}
+const nn=s=>String(s||'').trim().replace(/\s+/g,' ').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').toLowerCase();
+const fc=n=>D.c.find(c=>nn(c.name)==nn(n));
+function mergeC(){const seen={};let ch=0;D.c=D.c.filter(c=>{const k=nn(c.name),m=seen[k];if(!m){seen[k]=c;return true}if(!m.phone&&c.phone)m.phone=c.phone;D.s.forEach(s=>{if(s.cid==c.id)s.cid=m.id});D.y.forEach(y=>{if(y.cid==c.id)y.cid=m.id});ch=1;return false});return ch}
 function save(){if(!ready)return;const o=split();Object.keys(cache).forEach(k=>{if(!o[k])o[k]=k=='base'?{}:{s:[],b:[],y:[],x:[]}});
  Object.keys(o).forEach(k=>{const j=JSON.stringify(o[k]);if(cache[k]!==j){cache[k]=j;db.collection('shop').doc(k).set(o[k]).catch(()=>toast('⚠️ فشل الحفظ، اتأكد من النت'))}})}
 async function loadAll(){const q=await db.collection('shop').get();D={p:[],c:[],s:[],b:[],y:[],x:[],n:1};cache={};
  q.forEach(d=>{const v=d.data();if(d.id=='base'){D.p=v.p||[];D.c=v.c||[];D.n=v.n||1}else['s','b','y','x'].forEach(k=>D[k]=D[k].concat(v[k]||[]))});
  if(q.empty){try{const o=JSON.parse(localStorage.getItem('qd')||'null');if(o)D=o}catch(e){}}
- const p=split();Object.keys(p).forEach(k=>cache[k]=q.empty?'':JSON.stringify(p[k]));ready=true;if(q.empty)save()}
+ const p=split();Object.keys(p).forEach(k=>cache[k]=q.empty?'':JSON.stringify(p[k]));ready=true;if(mergeC()||q.empty)save()}
 async function unlock(){$('#lm').textContent='';try{await auth.signInWithEmailAndPassword(MAIL,$('#pw').value)}catch(e){$('#lm').textContent=e.code=='auth/too-many-requests'?'محاولات كتير، استنى شوية':e.code&&e.code.startsWith('auth/')?'كلمة السر غلط':'مشكلة في الاتصال'}}
 auth.onAuthStateChanged(u=>{if(u&&!ready)loadAll().then(()=>{$('#lock').style.display='none';R()}).catch(()=>{$('#lm').textContent='مشكلة في تحميل البيانات (راجع Rules)'})});
 const $=s=>document.querySelector(s),id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
@@ -78,7 +81,7 @@ function scan(e,kind){if(e.key!='Enter')return;const v=e.target.value;if(!v.trim
  if(kind=='c'){const l=cart.find(x=>x.id==p.id);l?l.q++:cart.push({id:p.id,q:1,pr:p.price})}else{const l=bl.find(x=>x.id==p.id);l?l.q++:bl.push({id:p.id,q:1,c:p.cost})}R()}
 function tt(){if(!$('#tt'))return;const sb=sum(cart,l=>l.q*l.pr),t=sb-(+st.disc||0),p=st.paid===''?t:+st.paid;$('#sb').textContent=f(sb);$('#tt').textContent=f(t);$('#rm').textContent=f(Math.max(0,t-p))}
 function done(){if(!cart.length)return toast('الفاتورة فاضية');const sb=sum(cart,l=>l.q*l.pr),t=sb-(+st.disc||0),paid=Math.min(st.paid===''?t:+st.paid,t);let cid=st.cid;
- const ph=(st.np||'').trim();if(st.nc.trim()){const c={id:id(),name:st.nc.trim(),phone:ph};D.c.push(c);cid=c.id}else if(cid&&ph){const cc=D.c.find(x=>x.id==cid);if(cc&&!cc.phone)cc.phone=ph}
+ const ph=(st.np||'').trim();if(st.nc.trim()){let c=fc(st.nc);if(c){if(!c.phone&&ph)c.phone=ph}else{c={id:id(),name:st.nc.trim(),phone:ph};D.c.push(c)}cid=c.id}else if(cid&&ph){const cc=D.c.find(x=>x.id==cid);if(cc&&!cc.phone)cc.phone=ph}
  if(paid<t&&!cid)return toast('البيع الآجل لازم تختار عميل');
  const s={id:id(),no:D.n++,date:today(),cid,sub:sb,disc:+st.disc||0,total:t,paid,items:cart.map(l=>{const p=pn(l.id);p.qty-=l.q;return{pid:p.id,n:p.name,q:l.q,pr:l.pr,cost:p.cost}})};
  D.s.push(s);save();cart=[];st={disc:'',paid:'',cid:'',nc:'',np:''};R();openInv(s.id)}
@@ -96,8 +99,8 @@ function saveP(){const g=k=>$('#f_'+k).value;if(!g('name').trim())return toast('
 function sRows(q){q=q.trim();return D.p.filter(p=>!q||p.name.includes(q)||p.code.includes(q)).map(p=>`<tr><td>${esc(p.code)}<td>${esc(p.name)}<td>${f(p.price)}<td>${f(p.cost)}<td class="${p.qty<=p.min?'neg':''}">${p.qty}<td><button onclick="eid='${p.id}';R();scrollTo(0,0)">✏️</button> <button onclick="del('p','${p.id}')">🗑</button></tr>`).join('')}
 function iRows(q){q=q.trim();return D.s.slice().reverse().filter(s=>!q||String(s.no)==q||(D.c.find(c=>c.id==s.cid)||{name:''}).name.includes(q)).slice(0,100).map(s=>{const c=D.c.find(x=>x.id==s.cid);return`<tr onclick="openInv('${s.id}')" style="cursor:pointer"><td>#${s.no}<td>${s.date}<td>${c?esc(c.name):'نقدي'}<td>${f(s.total)}<td class="${s.total>s.paid?'neg':''}">${f(s.total-s.paid)}</tr>`}).join('')}
 function saveB(){if(!bl.length)return toast('ضيف أصناف الأول');bl.forEach(l=>{const p=pn(l.id);p.qty+=l.q;p.cost=l.c});D.b.push({id:id(),date:today(),sup,total:sum(bl,l=>l.q*l.c),items:bl.map(l=>({n:pn(l.id).name,q:l.q,c:l.c}))});bl=[];sup='';save();R();toast('تم تسجيل الشراء ✅')}
-function pay(){const c=$('#pc').value,a=+$('#pa').value;if(!c||!a)return toast('اختار عميل واكتب المبلغ');D.y.push({id:id(),cid:c,date:today(),amt:a});save();R();toast('تم التحصيل ✅')}
-function addC(){const n=$('#cn').value.trim();if(!n)return;D.c.push({id:id(),name:n,phone:$('#cp').value});save();R()}
+function pay(){const c=$('#pc').value,a=+$('#pa').value;if(!c||!a)return toast('اختار عميل واكتب المبلغ');D.y.push({id:id(),cid:c,date:today(),amt:a});save();R();stmt(c);toast('تم التحصيل ✅')}
+function addC(){const n=$('#cn').value.trim();if(!n)return;const p=$('#cp').value.trim(),c=fc(n);if(c){if(!c.phone&&p)c.phone=p;toast('العميل موجود بالفعل')}else D.c.push({id:id(),name:n,phone:p});save();R()}
 function addX(){const d=$('#xd').value.trim(),a=+$('#xa').value;if(!d||!a)return toast('اكتب البيان والمبلغ');D.x.push({id:id(),date:today(),desc:d,amt:a});save();R()}
 function mon(m){const S=D.s.filter(x=>x.date.startsWith(m)),B=D.b.filter(x=>x.date.startsWith(m)),Y=D.y.filter(x=>x.date.startsWith(m)),X=D.x.filter(x=>x.date.startsWith(m));
  const sales=sum(S,s=>s.total),cogs=sum(S,s=>sum(s.items,l=>l.q*l.cost)),buy=sum(B,b=>b.total),exp=sum(X,x=>x.amt),coll=sum(Y,y=>y.amt),inn=sum(S,s=>s.paid)+coll;
@@ -108,6 +111,13 @@ const cartRows=()=>cart.map((l,i)=>`<tr><td>${esc(pn(l.id).name)}<td><input type
 const pRows=()=>{const s=q.trim();const a=D.p.filter(p=>!s||p.name.includes(s)||(p.code||'').includes(s));return a.map(p=>`<button class="pc ${p.qty<=0?'z':''}" onclick="addp('${p.id}')"><b>${esc(p.name)}</b><small>${f(p.price)} ج · ${p.qty<=0?'نفد':p.qty+' متاح'}</small></button>`).join('')||'<div style="color:var(--mut);padding:8px">مفيش منتجات (ضيفها من المخزن)</div>'};
 function fp(){const g=$('#pg');if(g)g.innerHTML=pRows()}
 function addp(i){const p=pn(i);if(!p)return;const l=cart.find(x=>x.id==i);l?l.q++:cart.push({id:i,q:1,pr:p.price});$('#ct').innerHTML=cartRows();tt();toast('✔ '+p.name)}
+function owe(c){let P=sum(D.y.filter(y=>y.cid==c),y=>y.amt);const r=[];D.s.filter(s=>s.cid==c).sort((a,b)=>a.no-b.no).forEach(s=>{const d=s.total-s.paid;if(d<=0)return;const u=Math.min(P,d);P-=u;if(d-u>0.005)r.push({s,d,r:d-u})});return r}
+function stmt(c){const C=D.c.find(x=>x.id==c);if(!C)return;const R_=owe(c),Y=D.y.filter(y=>y.cid==c),b=bal(c);
+$('#modal').innerHTML=`<div class=iv><img src="${L2}"><div style="text-align:center;font-weight:700;margin:8px 0">كشف حساب: ${esc(C.name)}${C.phone?'<br><small>📱 '+esc(C.phone)+'</small>':''}</div>
+<div class=r><span>المتبقي عليه</span><b style="font-size:21px;color:${b>0?'#c00':'#080'}">${f(b)}</b></div>
+${R_.length?`<div class=r><span>أقدم مبلغ باقي من تاريخ</span><b>${R_[0].s.date}</b></div><table><tr><th>التاريخ<th>فاتورة<th>الدين<th>الباقي</tr>${R_.map(x=>`<tr onclick="openInv('${x.s.id}')" style="cursor:pointer"><td>${x.s.date}<td>#${x.s.no}<td>${f(x.d)}<td><b>${f(x.r)}</b></tr>`).join('')}</table>`:'<p style="text-align:center">مفيش مبالغ باقية ✅</p>'}
+${Y.length?`<div style="margin-top:10px;font-weight:700">التحصيلات</div><table><tr><th>التاريخ<th>المبلغ</tr>${Y.slice().reverse().map(y=>`<tr><td>${y.date}<td>${f(y.amt)}</tr>`).join('')}</table>`:''}
+<div class=np style="margin-top:10px"><button onclick=closeInv() style="width:100%">إغلاق</button></div></div>`;$('#modal').style.display='flex'}
 const V={
 cash:()=>`<div class=g><div class=c><h3>الفاتورة</h3><input id=bc list=pl value="${esc(q)}" oninput="q=this.value;fp()" placeholder="🔍 امسح الباركود أو اكتب اسم المنتج واضغط Enter" onkeydown="scan(event,'c')" autocomplete=off>${plist()}<div id=pg class=pgrid>${pRows()}</div>
 <div class=tw><table><tr><th>الصنف<th>السعر<th>الكمية<th>الإجمالي<th></tr><tbody id=ct>${cartRows()}</tbody></table></div></div>
@@ -125,7 +135,7 @@ buy:()=>`<div class=c><h3>فاتورة مشتريات</h3><input placeholder="ا
 inv:()=>`<div class=c><h3>الفواتير</h3><input placeholder="🔍 رقم الفاتورة أو اسم العميل" oninput="$('#il').innerHTML=iRows(this.value)"><div class=tw><table><tr><th>رقم<th>التاريخ<th>العميل<th>الإجمالي<th>متبقي</tr><tbody id=il>${iRows('')}</tbody></table></div></div>`,
 cust:()=>`<div class=c><h3>تحصيل من عميل</h3><div class=f><select id=pc><option value="">اختار العميل</option>${D.c.map(c=>`<option value="${c.id}">${esc(c.name)} (${f(bal(c.id))})</option>`).join('')}</select><input id=pa type=number placeholder="المبلغ المدفوع"><button class=pr onclick=pay()>تحصيل</button></div></div>
 <div class=c><h3>عميل جديد</h3><div class=f><input id=cn placeholder="الاسم"><input id=cp placeholder="التليفون"><button onclick=addC()>إضافة</button></div></div>
-<div class=c><div class=r><span>إجمالي الآجل عند العملاء</span><b class=neg>${f(sum(D.c,c=>bal(c.id)))}</b></div><div class=tw><table><tr><th>العميل<th>تليفون<th>المطلوب</tr>${D.c.map(c=>`<tr><td>${esc(c.name)}<td>${esc(c.phone)}<td class="${bal(c.id)>0?'neg':'pos'}">${f(bal(c.id))}</tr>`).join('')}</table></div></div>`,
+<div class=c><div class=r><span>إجمالي الآجل عند العملاء</span><b class=neg>${f(sum(D.c,c=>bal(c.id)))}</b></div><div class=tw><table><tr><th>العميل<th>تليفون<th>المطلوب<th>باقي من</tr>${D.c.map(c=>`<tr onclick="stmt('${c.id}')" style="cursor:pointer"><td>${esc(c.name)}<td>${esc(c.phone)}<td class="${bal(c.id)>0?'neg':'pos'}">${f(bal(c.id))}<td>${owe(c.id).length?owe(c.id)[0].s.date:'-'}</tr>`).join('')}</table></div></div>`,
 rep:()=>{const m=mon(repM),ms=[...new Set([...D.s,...D.b,...D.y,...D.x].map(x=>x.date.slice(0,7)).concat(today().slice(0,7)))].sort().reverse();
  return`<div class=c><input type=month value="${repM}" onchange="repM=this.value;R()"><div class=k><div><small>مبيعات الشهر (${m.n} فاتورة)</small><b>${f(m.sales)}</b></div><div><small>دخل فعلي (نقدي + تحصيل)</small><b class=pos>${f(m.inn)}</b></div><div><small>مشتريات</small><b>${f(m.buy)}</b></div><div><small>مصروفات</small><b>${f(m.exp)}</b></div><div><small>خرج إجمالي</small><b class=neg>${f(m.out)}</b></div><div><small>صافي الخزنة</small><b class="${m.net<0?'neg':'pos'}">${f(m.net)}</b></div><div><small>صافي الربح (مبيعات − تكلفة − مصروفات)</small><b class="${m.profit<0?'neg':'pos'}">${f(m.profit)}</b></div></div></div>
 <div class=c><h3>مصروف جديد (إيجار، كهربا، مرتبات…)</h3><div class=f><input id=xd placeholder="البيان"><input id=xa type=number placeholder="المبلغ"><button class=pr onclick=addX()>إضافة</button></div><div class=tw><table>${m.X.map(x=>`<tr><td>${x.date}<td>${esc(x.desc)}<td>${f(x.amt)}<td><button onclick="del('x','${x.id}')">🗑</button></tr>`).join('')}</table></div></div>
